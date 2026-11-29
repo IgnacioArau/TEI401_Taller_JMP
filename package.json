@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "mecanicos": "node mecanicos.js"
+    "mecanicos": "node mecanicos.js",
+    "probar-whatsapp": "node whatsapp.js"
   },
   "dependencies": {
     "express": "^4.19.2"

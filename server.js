@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const Database = require('./sqlite');
+const whatsapp = require('./whatsapp');   // aviso al dueño por WhatsApp (CallMeBot), opcional
 
 // ====== Configuración secreta (archivo .env) ======
 // Si existe un archivo ".env" junto a este archivo, se leen de ahí variables como ADMIN_PASSWORD.
@@ -273,6 +274,8 @@ app.post('/api/reservas', (req, res) => {
     if (id === null)
       return res.status(409).json({ error: 'Ese día acaba de llenarse. Elige otro.' });
     res.status(201).json({ id });
+    // Aviso por WhatsApp al dueño (en segundo plano: si falla, la reserva del cliente no se ve afectada).
+    whatsapp.notificarReserva({ id, fecha, tipo, detalle, patente, marcaModelo, kilometraje, nombre });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Error interno del servidor.' });
@@ -654,4 +657,5 @@ app.listen(PORT, HOST, () => {
   console.log(ADMIN_CLAVE_DEFINIDA
     ? '  Contraseña: la definida en ADMIN_PASSWORD (archivo .env)'
     : `  Contraseña (temporal, cambia en cada arranque): ${ADMIN_CLAVE}\n  Para fijar la tuya, copia .env.example como .env y escribe ADMIN_PASSWORD.`);
+  console.log(`Avisos por WhatsApp: ${whatsapp.estado()}`);
 });

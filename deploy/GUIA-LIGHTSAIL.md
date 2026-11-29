@@ -171,6 +171,7 @@ cd /opt/taller && sudo -H -u taller npm run mecanicos -- listar
 ## Problemas frecuentes
 - **Caddy no consigue el certificado:** el dominio aún no apunta a la IP del servidor (paso 7), o los puertos 80 y 443 no están abiertos (paso 2).
 - **El panel responde "Demasiados intentos fallidos":** se escribió mal la contraseña 10 veces; espera 15 minutos o reinicia con `sudo systemctl restart taller`.
+- **No llegan los avisos de WhatsApp:** ejecuta `cd /opt/taller && sudo -u taller npm run probar-whatsapp` y lee el error; revisa también `sudo journalctl -u taller -n 50 | grep WhatsApp`. Ver README, «Avisos por WhatsApp».
 - **El servicio no inicia y dice "falta definir una contraseña":** revisa el archivo `.env` (paso 5): debe existir en `/opt/taller` y tener tu contraseña, no la de ejemplo.
 - **La página pública carga pero no se pueden hacer reservas:** revisa `sudo journalctl -u taller -n 50`.
 

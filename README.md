@@ -51,6 +51,31 @@ La contraseña se define en un archivo `.env` (no en el código), para que nunca
 - Tras 10 contraseñas incorrectas desde una misma IP, el panel se bloquea 15 minutos para esa IP.
 - Una variable de entorno del sistema (`ADMIN_PASSWORD`) tiene prioridad sobre el valor del `.env`.
 
+## Avisos por WhatsApp
+
+Cada vez que un cliente reserva desde la página, el servidor puede enviar un mensaje de WhatsApp a **un** número (el de uno de los dueños) usando el servicio gratuito [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/). Es opcional: sin configurar, la página funciona igual.
+
+**Activación (la hace el dueño que recibirá los avisos, desde su propio WhatsApp):**
+
+1. Agrega a tus contactos el número del bot que indica CallMeBot en su página (al escribir esto: +34 644 71 81 99; confirma que sigue vigente).
+2. Envíale por WhatsApp el mensaje `I allow callmebot to send me messages`.
+3. El bot responde con una **apikey**. Puede tardar unos minutos y, según CallMeBot, hasta 24 horas.
+4. En el archivo `.env` del servidor agrega:
+   ```
+   CALLMEBOT_PHONE=+56912345678
+   CALLMEBOT_APIKEY=la-clave-que-te-dio-el-bot
+   ```
+5. Prueba con `npm run probar-whatsapp` (envía un mensaje de ejemplo). En el servidor: `cd /opt/taller && sudo -u taller npm run probar-whatsapp`.
+6. Reinicia la aplicación (en el servidor: `sudo systemctl restart taller`). Al arrancar, la consola/registro dirá «Avisos por WhatsApp: activados».
+
+**Importante:**
+- La apikey es secreta: va solo en `.env`, nunca en GitHub ni en el código.
+- Solo se avisa de las reservas hechas por clientes en la página (no de las creadas desde /admin).
+- El mensaje incluye día, servicio, vehículo, patente y nombre del cliente. No incluye el teléfono del cliente; se ve en /admin.
+- Si CallMeBot falla o está lento, la reserva igual se guarda; el error queda en el registro (`sudo journalctl -u taller -n 50`).
+- CallMeBot es un servicio gratuito no oficial, para uso personal y sin garantía de entrega. Úsenlo como aviso de comodidad y revisen /admin a diario. Si necesitan algo garantizado, lo adecuado es la API oficial de WhatsApp Business.
+- Se envían como máximo 30 avisos por hora para evitar abusos.
+
 ## Publicar en internet
 Los pasos completos (Amazon Lightsail, dominio `.cl` de NIC Chile, HTTPS y respaldos) están en `deploy/GUIA-LIGHTSAIL.md`. Esta versión usa Node 26 (por `node:sqlite`), así que el servidor también necesita Node 26.
 
