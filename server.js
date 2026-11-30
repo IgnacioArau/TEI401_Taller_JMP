@@ -49,7 +49,7 @@ const MECANICOS_INICIALES = ['Mecánico 1', 'Mecánico 2', 'Mecánico 3', 'Mecá
 const TALLER = {
   nombre: 'Automotriz JMP',
   eslogan: 'Reserva tu día de atención en línea',
-  telefono: '+56 9 1234 5678',
+  telefono: '+56 9 9252 7362',
   direccion: 'Padre Orellana 1194',
   horarioTexto: 'Recepción de vehículos: lunes a viernes, 08:00–10:00 · Atención general: lunes a viernes 9:00–18:00',
   logo: null        // ej: '/assets/logo.png' (guarda el archivo en la carpeta assets/)
