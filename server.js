@@ -51,7 +51,7 @@ const TALLER = {
   eslogan: 'Reserva tu día de atención en línea',
   telefono: '+56 9 9252 7362',
   direccion: 'Padre Orellana 1194',
-  horarioTexto: 'Recepción de vehículos: lunes a viernes, 08:00–10:00 · Atención general: lunes a viernes 9:00–18:00',
+  horarioTexto: 'Recepción de vehículos: lunes a viernes, 09:30–11:00 · Atención general: lunes a viernes 9:00–18:00',
   logo: null        // ej: '/assets/logo.png' (guarda el archivo en la carpeta assets/)
 };
 
