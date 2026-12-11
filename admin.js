@@ -364,7 +364,18 @@ function dibujarMecanicos() {
 function tarjetaMecanico(m) {
   const ausenteHoy = m.ausencias.some((a) => a.fecha === config.hoy);
   const inputNombre = el('input', { type: 'text', value: m.nombre, maxlength: '60', 'aria-label': `Nombre del mecánico ${m.id}` });
-  const inputFecha = el('input', { type: 'date', min: config.hoy, 'aria-label': 'Fecha de ausencia' });
+  // Rango de ausencia: "Desde" y "Hasta" (ambos días incluidos). Si "Hasta" queda vacío, es un solo día.
+  const inputDesde = el('input', { type: 'date', min: config.hoy, 'aria-label': 'Ausencia desde' });
+  const inputHasta = el('input', { type: 'date', min: config.hoy, 'aria-label': 'Ausencia hasta' });
+  const inputDesdeQuitar = el('input', { type: 'date', min: config.hoy, 'aria-label': 'Quitar desde' });
+  const inputHastaQuitar = el('input', { type: 'date', min: config.hoy, 'aria-label': 'Quitar hasta' });
+  // Al elegir "Desde", "Hasta" no puede ser anterior.
+  const enlazar = (desde, hasta) => desde.addEventListener('change', () => {
+    hasta.min = desde.value || config.hoy;
+    if (hasta.value && hasta.value < desde.value) hasta.value = desde.value;
+  });
+  enlazar(inputDesde, inputHasta);
+  enlazar(inputDesdeQuitar, inputHastaQuitar);
   const inputMotivo = el('input', { type: 'text', maxlength: '100', placeholder: 'Motivo (opcional)', 'aria-label': 'Motivo de ausencia' });
 
   const guardarNombre = async () => {
@@ -396,28 +407,51 @@ function tarjetaMecanico(m) {
 
   const agregarAusencia = async (ev) => {
     ev.preventDefault();
-    if (!inputFecha.value) return mensaje('Elige la fecha de la ausencia.', 'error');
+    if (!inputDesde.value) return mensaje('Elige la fecha de inicio de la ausencia.', 'error');
     try {
-      const r = await api('POST', `/mecanicos/${m.id}/ausencias`, { fecha: inputFecha.value, motivo: inputMotivo.value });
-      const aviso = r.reservas_afectadas
-        ? `Ausencia registrada, pero ${m.nombre} ya tiene ${plural(r.reservas_afectadas, 'reserva', 'reservas')} ese día. Edítalas para reasignarlas.`
-        : 'Ausencia registrada.';
-      mensaje(aviso, r.reservas_afectadas ? 'error' : 'ok');
+      const r = await api('POST', `/mecanicos/${m.id}/ausencias`, {
+        desde: inputDesde.value,
+        hasta: inputHasta.value || inputDesde.value,
+        motivo: inputMotivo.value
+      });
+      const base = `Ausencia registrada (${plural(r.dias, 'día', 'días')}).`;
+      mensaje(r.reservas_afectadas
+        ? `${base} Pero ${m.nombre} ya tiene ${plural(r.reservas_afectadas, 'reserva', 'reservas')} en esas fechas. Edítalas para reasignarlas.`
+        : base, r.reservas_afectadas ? 'error' : 'ok');
       await cargarMecanicos();
     } catch (e) {
       mensaje(e.message, 'error');
     }
   };
 
-  const quitarAusencia = async (a) => {
+  // Quita todos los días de un rango (lo usan la × de cada grupo y el formulario "Quitar días").
+  const quitarRango = async (desde, hasta) => {
     try {
-      await api('DELETE', `/mecanicos/${m.id}/ausencias/${a.fecha}`);
-      mensaje('Ausencia eliminada.');
+      const r = await api('DELETE', `/mecanicos/${m.id}/ausencias?desde=${desde}&hasta=${hasta}`);
+      mensaje(`Ausencia eliminada (${plural(r.dias, 'día', 'días')}).`);
       await cargarMecanicos();
     } catch (e) {
       mensaje(e.message, 'error');
     }
   };
+
+  const quitarDesdeFormulario = (ev) => {
+    ev.preventDefault();
+    if (!inputDesdeQuitar.value) return mensaje('Elige la fecha de inicio del rango a quitar.', 'error');
+    return quitarRango(inputDesdeQuitar.value, inputHastaQuitar.value || inputDesdeQuitar.value);
+  };
+
+  // Junta los días seguidos con el mismo motivo en un solo grupo: "lun 4 ene – vie 8 ene".
+  const grupos = [];
+  m.ausencias.forEach((a) => {
+    const ultimo = grupos[grupos.length - 1];
+    const siguiente = ultimo && new Date(ultimo.hasta + 'T12:00:00Z');
+    if (siguiente) siguiente.setUTCDate(siguiente.getUTCDate() + 1);
+    if (ultimo && siguiente.toISOString().slice(0, 10) === a.fecha && (ultimo.motivo || '') === (a.motivo || '')) ultimo.hasta = a.fecha;
+    else grupos.push({ desde: a.fecha, hasta: a.fecha, motivo: a.motivo });
+  });
+  const textoGrupo = (g) => (g.desde === g.hasta ? fechaCorta(g.desde) : `${fechaCorta(g.desde)} – ${fechaCorta(g.hasta)}`)
+    + (g.motivo ? ` · ${g.motivo}` : '');
 
   return el('article', { class: 'mecanico' + (m.activo ? '' : ' inactivo') },
     el('div', { class: 'mecanico-cab' },
@@ -434,13 +468,23 @@ function tarjetaMecanico(m) {
     ),
     el('h4', {}, 'Días no disponibles'),
     el('div', { class: 'chips' },
-      m.ausencias.length
-        ? m.ausencias.map((a) => el('span', { class: 'chip' },
-            fechaCorta(a.fecha) + (a.motivo ? ` · ${a.motivo}` : ''),
-            el('button', { type: 'button', 'aria-label': `Quitar ausencia del ${a.fecha}`, onclick: () => quitarAusencia(a) }, '×')))
+      grupos.length
+        ? grupos.map((g) => el('span', { class: 'chip' },
+            textoGrupo(g),
+            el('button', { type: 'button', 'aria-label': `Quitar ausencia: ${textoGrupo(g)}`, onclick: () => quitarRango(g.desde, g.hasta) }, '×')))
         : el('span', { class: 'sin-datos' }, 'Sin ausencias registradas')
     ),
-    el('form', { class: 'form-ausencia', onsubmit: agregarAusencia }, inputFecha, inputMotivo, el('button', { type: 'submit', class: 'btn-chico' }, 'Registrar ausencia'))
+    el('form', { class: 'form-ausencia', onsubmit: agregarAusencia },
+      el('label', {}, 'Desde', inputDesde),
+      el('label', {}, 'Hasta (opcional)', inputHasta),
+      inputMotivo,
+      el('button', { type: 'submit', class: 'btn-chico' }, 'Registrar ausencia')),
+    el('details', { class: 'quitar-dias' },
+      el('summary', {}, 'Quitar algunos días'),
+      el('form', { class: 'form-ausencia', onsubmit: quitarDesdeFormulario },
+        el('label', {}, 'Desde', inputDesdeQuitar),
+        el('label', {}, 'Hasta (opcional)', inputHastaQuitar),
+        el('button', { type: 'submit', class: 'btn-chico peligro' }, 'Quitar días del rango')))
   );
 }
 

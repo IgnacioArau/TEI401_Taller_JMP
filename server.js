@@ -618,17 +618,55 @@ admin.put('/mecanicos/:id', (req, res) => {
   res.json({ ok: true, reservas_afectadas: futuras });
 });
 
-admin.post('/mecanicos/:id/ausencias', (req, res) => {
-  const id = idDeParametro(req.params.id);
-  const fecha = String((req.body || {}).fecha || '');
-  const motivo = String((req.body || {}).motivo || '').trim().slice(0, 100) || null;
-  if (!id || !db.prepare('SELECT 1 FROM mecanicos WHERE id = ?').get(id)) return res.status(404).json({ error: 'El mecánico no existe.' });
-  if (!fechaValida(fecha)) return res.status(400).json({ error: 'La fecha no es válida.' });
-  db.prepare('INSERT OR REPLACE INTO ausencias (mecanico_id, fecha, motivo) VALUES (?, ?, ?)').run(id, fecha, motivo);
-  const n = db.prepare('SELECT COUNT(*) AS n FROM reservas WHERE mecanico_id = ? AND fecha = ?').get(id, fecha).n;
-  res.status(201).json({ ok: true, reservas_afectadas: n });
+// ----- Ausencias por rango de fechas -----
+// Una ausencia se guarda como una fila por día en la tabla "ausencias". Un rango "desde"–"hasta" (ambos incluidos)
+// simplemente guarda o borra varios días de una vez, dentro de una transacción (o se hacen todos o ninguno).
+const MAX_DIAS_AUSENCIA = 120;   // tope por operación, para que un error de tipeo no cree miles de filas
+
+// Lee y valida { desde, hasta } y devuelve la lista de días del rango; si "hasta" no viene, es un solo día.
+// Si hay un error devuelve { error } con el mensaje para el administrador.
+function leerRango(desde, hasta) {
+  desde = String(desde || '');
+  hasta = String(hasta || desde);
+  if (!fechaValida(desde) || !fechaValida(hasta)) return { error: 'Las fechas no son válidas.' };
+  if (hasta < desde) return { error: 'La fecha "hasta" no puede ser anterior a "desde".' };
+  if (hasta > sumarDias(desde, MAX_DIAS_AUSENCIA - 1)) return { error: `El rango no puede superar ${MAX_DIAS_AUSENCIA} días.` };
+  const dias = [];
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) dias.push(d);
+  return { desde, hasta, dias };
+}
+
+const guardarAusencias = db.transaction((id, dias, motivo) => {
+  const insertar = db.prepare('INSERT OR REPLACE INTO ausencias (mecanico_id, fecha, motivo) VALUES (?, ?, ?)');
+  dias.forEach((dia) => insertar.run(id, dia, motivo));
 });
 
+// Registrar ausencia: { desde, hasta, motivo }. (También acepta { fecha } para un solo día.)
+admin.post('/mecanicos/:id/ausencias', (req, res) => {
+  const id = idDeParametro(req.params.id);
+  const b = req.body || {};
+  const motivo = String(b.motivo || '').trim().slice(0, 100) || null;
+  if (!id || !db.prepare('SELECT 1 FROM mecanicos WHERE id = ?').get(id)) return res.status(404).json({ error: 'El mecánico no existe.' });
+  const rango = leerRango(b.desde || b.fecha, b.hasta);
+  if (rango.error) return res.status(400).json({ error: rango.error });
+
+  guardarAusencias(id, rango.dias, motivo);
+  const n = db.prepare('SELECT COUNT(*) AS n FROM reservas WHERE mecanico_id = ? AND fecha BETWEEN ? AND ?').get(id, rango.desde, rango.hasta).n;
+  res.status(201).json({ ok: true, dias: rango.dias.length, reservas_afectadas: n });
+});
+
+// Quitar ausencias de un rango: DELETE /mecanicos/:id/ausencias?desde=AAAA-MM-DD&hasta=AAAA-MM-DD
+admin.delete('/mecanicos/:id/ausencias', (req, res) => {
+  const id = idDeParametro(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Id inválido.' });
+  const rango = leerRango(req.query.desde, req.query.hasta);
+  if (rango.error) return res.status(400).json({ error: rango.error });
+  const r = db.prepare('DELETE FROM ausencias WHERE mecanico_id = ? AND fecha BETWEEN ? AND ?').run(id, rango.desde, rango.hasta);
+  if (!r.changes) return res.status(404).json({ error: 'No había ausencias en ese rango.' });
+  res.json({ ok: true, dias: Number(r.changes) });
+});
+
+// Quitar un solo día (se mantiene por compatibilidad).
 admin.delete('/mecanicos/:id/ausencias/:fecha', (req, res) => {
   const id = idDeParametro(req.params.id);
   if (!id || !fechaValida(req.params.fecha)) return res.status(400).json({ error: 'Datos inválidos.' });
