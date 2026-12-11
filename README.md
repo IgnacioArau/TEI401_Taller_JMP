@@ -59,7 +59,7 @@ Está en http://localhost:3000/admin y pide usuario y contraseña (ver «Contras
 
 - Si publicas el sitio en internet, sírvelo con HTTPS (si no, la contraseña viaja sin cifrar). La guía de `deploy/` lo deja configurado.
 - **Reservas**: lista agrupada por día con filtros (fechas, mecánico, búsqueda por patente, nombre o teléfono). Permite crear una reserva manualmente, editarla (datos, fecha, hora o mecánico) y eliminarla. El formulario muestra los cupos de cada hora y solo ofrece los mecánicos libres a esa hora; si no eliges mecánico, se asigna uno automáticamente.
-- **Mecánicos**: agregar, renombrar, dar de baja o reactivar (esto cambia los cupos por hora) y registrar o quitar días de ausencia. Las reservas ya hechas no se mueven solas: el panel avisa cuántas quedan afectadas para que las reasignes con "Editar".
+- **Mecánicos**: agregar, renombrar, dar de baja o reactivar (esto cambia los cupos por hora) y registrar o quitar ausencias **por rango de fechas** ("Desde" y "Hasta"; si dejas "Hasta" vacío es un solo día, máximo 120 días por operación). Los días seguidos con el mismo motivo se muestran juntos y la × quita todo el grupo; "Quitar algunos días" permite borrar solo una parte. Las reservas ya hechas no se mueven solas: el panel avisa cuántas quedan afectadas para que las reasignes con "Editar".
 - Las reservas manuales siguen las mismas reglas de cupos y horario del taller, pero el administrador puede registrar horas del mismo día o de días pasados.
 
 ## Qué editar

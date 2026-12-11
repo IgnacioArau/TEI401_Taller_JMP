@@ -87,6 +87,10 @@ td.acciones .btn-chico + .btn-chico { margin-left: 6px; }
 .sin-datos { color: #889; font-size: .85rem; }
 .form-ausencia { display: grid; grid-template-columns: 1fr 1.2fr; gap: 6px; margin-top: 10px; }
 .form-ausencia button { grid-column: 1 / -1; }
+.form-ausencia label { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; color: #667; }
+.form-ausencia input[type="text"] { grid-column: 1 / -1; }
+.quitar-dias { margin-top: 10px; font-size: .85rem; color: #556; }
+.quitar-dias summary { cursor: pointer; }
 
 /* ===== Diálogo ===== */
 dialog { border: 0; border-radius: 12px; padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
